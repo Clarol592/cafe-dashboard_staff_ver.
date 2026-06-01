@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>員工介面｜座位管理</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Serif+TC:wght@400;600&display=swap');
+
+  :root {
+    --bg: #f5f4f0;
+    --panel: #ffffff;
+    --border: #e2e0d8;
+    --green: #3a9e4a;
+    --yellow: #b88a10;
+    --red: #cc3b2a;
+    --text: #1a1a18;
+    --muted: #9a9890;
+    --accent: #4a6741;
+    --accent-light: #eef2ed;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 11px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 15px;
+    color: var(--accent);
+  }
+
+  .badge-staff {
+    font-size: 9px;
+    background: var(--accent);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 0.1em;
+  }
+
+  .header-time {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .tab {
+    padding: 10px 22px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+    letter-spacing: 0.05em;
+  }
+
+  .tab:hover { color: var(--text); }
+
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* ── CONTENT ── */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px;
+  }
+
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: ''; flex: 1;
+    height: 1px; background: var(--border);
+  }
+
+  /* ── SEAT GRID (tab 1) ── */
+  .floor-block { margin-bottom: 22px; }
+
+  .floor-label {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .floor-label::after {
+    content: ''; flex: 1;
+    height: 1px; background: var(--border);
+  }
+
+  .type-group { margin-bottom: 12px; }
+
+  .type-group-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+
+  .seat-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 7px;
+  }
+
+  .seat-card {
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    padding: 9px 5px 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  .seat-card:hover { filter: brightness(0.96); }
+  .seat-card:active { transform: scale(0.97); }
+
+  .seat-card.available { background: #f0faf0; border-color: #a8d8a8; }
+  .seat-card.limited   { background: #fdf8e8; border-color: #dfc86a; }
+  .seat-card.occupied  { background: #faf8f8; border-color: #e8d8d6; }
+
+  .seat-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+  }
+  .seat-card.available .seat-dot { background: var(--green); }
+  .seat-card.limited   .seat-dot { background: var(--yellow); }
+  .seat-card.occupied  .seat-dot { background: #ddd; }
+
+  .seat-no {
+    font-size: 12px; font-weight: 500; line-height: 1;
+  }
+  .seat-card.available .seat-no { color: var(--green); }
+  .seat-card.limited   .seat-no { color: var(--yellow); }
+  .seat-card.occupied  .seat-no { color: #c0b8b4; }
+
+  .seat-limit-note {
+    font-size: 9px; color: var(--yellow);
+    text-align: center; font-weight: 500;
+  }
+
+  /* ── SUMMARY BAR ── */
+  .summary-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .summary-card {
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .summary-card-label {
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .summary-card-value {
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+
+  .summary-card-sub { font-size: 10px; color: var(--muted); }
+
+  .summary-card.green  .summary-card-value { color: var(--green); }
+  .summary-card.yellow .summary-card-value { color: var(--yellow); }
+  .summary-card.red    .summary-card-value { color: var(--red); }
+  .summary-card.accent .summary-card-value { color: var(--accent); }
+
+  .ratio-bar {
+    height: 5px;
+    border-radius: 3px;
+    background: var(--border);
+    overflow: hidden;
+    margin-top: 5px;
+  }
+
+  .ratio-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+  }
+
+  /* ── MODAL ── */
+  .modal-backdrop {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.25);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: var(--panel);
+    border-radius: 14px;
+    padding: 24px 22px;
+    width: 300px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+  }
+
+  .modal h3 {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 15px;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+
+  .modal-seat-info {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  .modal-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .modal-btn {
+    padding: 10px 6px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--panel);
+    color: var(--text);
+  }
+
+  .modal-btn:hover { filter: brightness(0.95); }
+  .modal-btn.sel-available { background: #f0faf0; border-color: #a8d8a8; color: var(--green); }
+  .modal-btn.sel-occupied  { background: #fff2f0; border-color: #e8b8b4; color: var(--red); }
+  .modal-btn.sel-limited   { background: #fdf8e8; border-color: #dfc86a; color: var(--yellow); }
+
+  .limit-time-row {
+    display: none;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .limit-time-row.show { display: flex; }
+
+  .limit-time-row label { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+
+  .limit-time-row input[type="time"] {
+    flex: 1;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--bg);
+  }
+
+  .modal-confirm {
+    width: 100%;
+    padding: 11px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: white;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    margin-bottom: 8px;
+    transition: opacity 0.2s;
+  }
+
+  .modal-confirm:hover { opacity: 0.88; }
+
+  .modal-cancel {
+    width: 100%;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  /* ── RESERVATION LIST (tab 2) ── */
+  .res-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .res-card {
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: 60px 1fr auto;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .res-time {
+    font-size: 15px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .res-info { display: flex; flex-direction: column; gap: 3px; }
+
+  .res-name {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 14px;
+  }
+
+  .res-detail { font-size: 11px; color: var(--muted); }
+
+  .res-status {
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    border: 1px solid;
+  }
+
+  .res-status.confirmed { color: var(--green); border-color: #a8d8a8; background: #f0faf0; }
+  .res-status.pending   { color: var(--yellow); border-color: #dfc86a; background: #fdf8e8; }
+  .res-status.cancelled { color: var(--muted); border-color: var(--border); background: var(--bg); text-decoration: line-through; }
+
+  .res-actions { display: flex; gap: 6px; margin-top: 6px; }
+
+  .res-btn {
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    background: var(--panel);
+    font-family: 'DM Mono', monospace;
+    color: var(--text);
+    transition: background 0.15s;
+  }
+
+  .res-btn:hover { background: var(--bg); }
+  .res-btn.danger { color: var(--red); border-color: #e8b8b4; }
+  .res-btn.danger:hover { background: #fff2f0; }
+
+  /* ── ADD RESERVATION (tab 3) ── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    max-width: 540px;
+  }
+
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+
+  .form-group label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--panel);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    border-color: var(--accent);
+  }
+
+  .form-group textarea { resize: vertical; min-height: 64px; }
+
+  .form-submit {
+    margin-top: 18px;
+    padding: 11px 28px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .form-submit:hover { opacity: 0.88; }
+
+  .toast {
+    position: fixed;
+    bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--accent);
+    color: white;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-size: 12px;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    z-index: 200;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>員工管理介面</h1>
+  <span class="badge-staff">STAFF</span>
+  <span class="header-time" id="header-time"></span>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="seats">座位狀態</div>
+  <div class="tab" data-tab="reservations">今日預約</div>
+  <div class="tab" data-tab="add">新增預約</div>
+</div>
+
+<div class="content">
+
+  <!-- TAB 1: Seat Status -->
+  <div class="pane active" id="pane-seats">
+    <div class="summary-bar" id="summary-bar"></div>
+    <div class="section-label">點擊座位卡片更新狀態</div>
+    <div id="seat-panel"></div>
+  </div>
+
+  <!-- TAB 2: Reservation List -->
+  <div class="pane" id="pane-reservations">
+    <div class="section-label">今日預約列表</div>
+    <div class="res-list" id="res-list"></div>
+  </div>
+
+  <!-- TAB 3: Add Reservation -->
+  <div class="pane" id="pane-add">
+    <div class="section-label">新增預約</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>姓名</label>
+        <input type="text" id="f-name" placeholder="王小明">
+      </div>
+      <div class="form-group">
+        <label>電話</label>
+        <input type="tel" id="f-phone" placeholder="0912-345-678">
+      </div>
+      <div class="form-group">
+        <label>日期</label>
+        <input type="date" id="f-date">
+      </div>
+      <div class="form-group">
+        <label>時間</label>
+        <input type="time" id="f-time" value="12:00">
+      </div>
+      <div class="form-group">
+        <label>人數</label>
+        <select id="f-pax">
+          <option>1人</option>
+          <option>2人</option>
+          <option>3人</option>
+          <option>4人</option>
+          <option>5人</option>
+          <option>6人</option>
+          <option>7人</option>
+          <option>8人</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>座位類型</label>
+        <select id="f-type">
+          <option>大桌 (6~8人)</option>
+          <option>圓桌 (2~4人)</option>
+          <option>沙發區 (2~5人)</option>
+          <option>吧台 (1人)</option>
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>備註</label>
+        <textarea id="f-note" placeholder="過敏、慶生、特殊需求…"></textarea>
+      </div>
+    </div>
+    <button class="form-submit" onclick="submitReservation()">確認新增預約</button>
+  </div>
+
+</div>
+
+<!-- Seat Edit Modal -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <h3 id="modal-title">更新座位狀態</h3>
+    <div class="modal-seat-info" id="modal-info"></div>
+    <div class="modal-btns">
+      <button class="modal-btn sel-available" onclick="selectStatus('available')">✓ 空位</button>
+      <button class="modal-btn sel-occupied"  onclick="selectStatus('occupied')">✕ 使用中</button>
+      <button class="modal-btn sel-limited"   onclick="selectStatus('limited')" style="grid-column:1/-1">⏱ 限時可用</button>
+    </div>
+    <div class="limit-time-row" id="limit-time-row">
+      <label>限至</label>
+      <input type="time" id="limit-time" value="19:00">
+    </div>
+    <button class="modal-confirm" onclick="confirmStatus()">確認更新</button>
+    <button class="modal-cancel"  onclick="closeModal()">取消</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Data ──
+const seats = [
+  // 一樓
+  { id:1,  floor:1, type:'大桌',  status:'available', note:'' },
+  { id:2,  floor:1, type:'大桌',  status:'occupied',  note:'' },
+  { id:3,  floor:1, type:'大桌',  status:'limited',   note:'19:00' },
+  { id:4,  floor:1, type:'圓桌',  status:'available', note:'' },
+  { id:5,  floor:1, type:'圓桌',  status:'limited',   note:'18:30' },
+  { id:6,  floor:1, type:'圓桌',  status:'occupied',  note:'' },
+  { id:7,  floor:1, type:'圓桌',  status:'available', note:'' },
+  { id:8,  floor:1, type:'沙發區', status:'available', note:'' },
+  { id:9,  floor:1, type:'沙發區', status:'occupied',  note:'' },
+  { id:10, floor:1, type:'沙發區', status:'available', note:'' },
+  { id:11, floor:1, type:'吧台',  status:'available', note:'' },
+  { id:12, floor:1, type:'吧台',  status:'occupied',  note:'' },
+  { id:13, floor:1, type:'吧台',  status:'available', note:'' },
+  { id:14, floor:1, type:'吧台',  status:'occupied',  note:'' },
+  { id:15, floor:1, type:'吧台',  status:'available', note:'' },
+  // 二樓
+  { id:16, floor:2, type:'大桌',  status:'occupied',  note:'' },
+  { id:17, floor:2, type:'大桌',  status:'available', note:'' },
+  { id:18, floor:2, type:'圓桌',  status:'available', note:'' },
+  { id:19, floor:2, type:'圓桌',  status:'limited',   note:'20:00' },
+  { id:20, floor:2, type:'圓桌',  status:'occupied',  note:'' },
+  { id:21, floor:2, type:'圓桌',  status:'available', note:'' },
+  { id:22, floor:2, type:'沙發區', status:'limited',   note:'20:30' },
+  { id:23, floor:2, type:'沙發區', status:'available', note:'' },
+  { id:24, floor:2, type:'沙發區', status:'occupied',  note:'' },
+  { id:25, floor:2, type:'沙發區', status:'available', note:'' },
+  { id:26, floor:2, type:'吧台',  status:'available', note:'' },
+  { id:27, floor:2, type:'吧台',  status:'available', note:'' },
+  { id:28, floor:2, type:'吧台',  status:'occupied',  note:'' },
+  { id:29, floor:2, type:'吧台',  status:'occupied',  note:'' },
+  { id:30, floor:2, type:'吧台',  status:'available', note:'' },
+];
+
+let reservations = [
+  { id:1, name:'王小明', phone:'0912-111-222', time:'11:30', pax:'2人', type:'圓桌',  note:'靠窗', status:'confirmed' },
+  { id:2, name:'李美玲', phone:'0933-456-789', time:'12:00', pax:'4人', type:'圓桌',  note:'慶生', status:'confirmed' },
+  { id:3, name:'陳大偉', phone:'0988-321-654', time:'13:30', pax:'7人', type:'大桌',  note:'',     status:'pending' },
+  { id:4, name:'林靜宜', phone:'0977-000-111', time:'15:00', pax:'1人', type:'吧台',  note:'',     status:'confirmed' },
+  { id:5, name:'張志豪', phone:'0955-222-333', time:'18:30', pax:'3人', type:'沙發區', note:'過敏：花生', status:'confirmed' },
+  { id:6, name:'黃淑芬', phone:'0922-444-555', time:'19:00', pax:'4人', type:'沙發區', note:'',     status:'pending' },
+];
+
+const types = ['大桌','圓桌','沙發區','吧台'];
+const floors = [1,2];
+
+// ── Clock ──
+function updateClock() {
+  const now = new Date();
+  document.getElementById('header-time').textContent =
+    now.toLocaleTimeString('zh-TW', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Set today's date in form
+document.getElementById('f-date').valueAsDate = new Date();
+
+// ── Tabs ──
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('pane-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Summary Bar ──
+function renderSummaryBar() {
+  const total    = seats.length;
+  const avail    = seats.filter(s => s.status === 'available').length;
+  const limited  = seats.filter(s => s.status === 'limited').length;
+  const occupied = seats.filter(s => s.status === 'occupied').length;
+  const freeRatio = Math.round((avail + limited) / total * 100);
+
+  const resTotal     = reservations.length;
+  const resConfirmed = reservations.filter(r => r.status === 'confirmed').length;
+  const resRatio     = Math.round(resConfirmed / resTotal * 100);
+
+  // colour the occupancy fill
+  const occPct = Math.round(occupied / total * 100);
+  const fillColor = occPct >= 75 ? '#e06050' : occPct >= 50 ? '#e8c44a' : '#6dc87a';
+  const resFillColor = resRatio >= 80 ? '#e06050' : resRatio >= 50 ? '#e8c44a' : '#6dc87a';
+
+  document.getElementById('summary-bar').innerHTML = `
+    <div class="summary-card green">
+      <div class="summary-card-label">空桌</div>
+      <div class="summary-card-value">${avail}</div>
+      <div class="summary-card-sub">共 ${total} 桌</div>
+    </div>
+    <div class="summary-card yellow">
+      <div class="summary-card-label">限時</div>
+      <div class="summary-card-value">${limited}</div>
+      <div class="summary-card-sub">桌仍可入座</div>
+    </div>
+    <div class="summary-card ${occPct >= 75 ? 'red' : occPct >= 50 ? 'yellow' : 'green'}">
+      <div class="summary-card-label">空桌率</div>
+      <div class="summary-card-value">${freeRatio}%</div>
+      <div class="ratio-bar"><div class="ratio-fill" style="width:${freeRatio}%;background:${fillColor}"></div></div>
+    </div>
+    <div class="summary-card accent">
+      <div class="summary-card-label">今日預約確認率</div>
+      <div class="summary-card-value">${resRatio}%</div>
+      <div class="summary-card-sub">${resConfirmed} / ${resTotal} 筆已確認</div>
+      <div class="ratio-bar"><div class="ratio-fill" style="width:${resRatio}%;background:${resFillColor}"></div></div>
+    </div>
+  `;
+}
+
+// ── Seat Panel ──
+function renderSeatPanel() {
+  const panel = document.getElementById('seat-panel');
+  panel.innerHTML = floors.map(f => {
+    const floorSeats = seats.filter(s => s.floor === f);
+    const groups = types.map(t => {
+      const group = floorSeats.filter(s => s.type === t);
+      if (!group.length) return '';
+      const cards = group.map(s => {
+        const limitLine = s.status === 'limited'
+          ? `<div class="seat-limit-note">${s.note}</div>` : '';
+        return `<div class="seat-card ${s.status}" onclick="openModal(${s.id})">
+          <div class="seat-dot"></div>
+          <div class="seat-no">${String(s.id).padStart(2,'0')}</div>
+          ${limitLine}
+        </div>`;
+      }).join('');
+      return `<div class="type-group">
+        <div class="type-group-label">${t}</div>
+        <div class="seat-row">${cards}</div>
+      </div>`;
+    }).join('');
+    return `<div class="floor-block">
+      <div class="floor-label">${f===1?'一樓':'二樓'}</div>
+      ${groups}
+    </div>`;
+  }).join('');
+}
+
+// ── Modal ──
+let editingId = null;
+let selectedStatus = null;
+
+function openModal(id) {
+  const s = seats.find(x => x.id === id);
+  editingId = id;
+  selectedStatus = s.status;
+  document.getElementById('modal-title').textContent = `座位 ${String(id).padStart(2,'0')} — ${s.type}`;
+  document.getElementById('modal-info').textContent = `${s.floor===1?'一樓':'二樓'} ／ 目前狀態：${{available:'空位',limited:'限時',occupied:'使用中'}[s.status]}`;
+  document.getElementById('limit-time').value = s.note || '19:00';
+  document.getElementById('limit-time-row').classList.toggle('show', s.status === 'limited');
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  editingId = null;
+  selectedStatus = null;
+}
+
+function selectStatus(st) {
+  selectedStatus = st;
+  document.getElementById('limit-time-row').classList.toggle('show', st === 'limited');
+}
+
+function confirmStatus() {
+  if (!editingId) return;
+  const s = seats.find(x => x.id === editingId);
+  s.status = selectedStatus;
+  s.note = selectedStatus === 'limited'
+    ? document.getElementById('limit-time').value : '';
+  closeModal();
+  renderSeatPanel();
+  renderSummaryBar();
+  showToast(`座位 ${String(editingId).padStart(2,'0')} 已更新`);
+}
+
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal')) closeModal();
+});
+
+// ── Reservation List ──
+function renderResList() {
+  const list = document.getElementById('res-list');
+  const sorted = [...reservations].sort((a,b) => a.time.localeCompare(b.time));
+  list.innerHTML = sorted.map(r => `
+    <div class="res-card" id="res-${r.id}">
+      <div class="res-time">${r.time}</div>
+      <div class="res-info">
+        <div class="res-name">${r.name}</div>
+        <div class="res-detail">${r.pax} ／ ${r.type}${r.note ? ' ／ ' + r.note : ''}</div>
+        <div class="res-detail">${r.phone}</div>
+        <div class="res-actions">
+          ${r.status !== 'confirmed' ? `<button class="res-btn" onclick="confirmRes(${r.id})">確認</button>` : ''}
+          ${r.status !== 'cancelled' ? `<button class="res-btn danger" onclick="cancelRes(${r.id})">取消預約</button>` : ''}
+        </div>
+      </div>
+      <div class="res-status ${r.status}">${{confirmed:'已確認',pending:'待確認',cancelled:'已取消'}[r.status]}</div>
+    </div>
+  `).join('');
+}
+
+function confirmRes(id) {
+  const r = reservations.find(x => x.id === id);
+  r.status = 'confirmed';
+  renderResList();
+  renderSummaryBar();
+  showToast(`${r.name} 預約已確認`);
+}
+
+function cancelRes(id) {
+  const r = reservations.find(x => x.id === id);
+  r.status = 'cancelled';
+  renderResList();
+  renderSummaryBar();
+  showToast(`${r.name} 預約已取消`);
+}
+
+// ── Add Reservation ──
+function submitReservation() {
+  const name  = document.getElementById('f-name').value.trim();
+  const phone = document.getElementById('f-phone').value.trim();
+  const time  = document.getElementById('f-time').value;
+  const pax   = document.getElementById('f-pax').value;
+  const type  = document.getElementById('f-type').value;
+  const note  = document.getElementById('f-note').value.trim();
+
+  if (!name || !phone) { showToast('請填寫姓名與電話'); return; }
+
+  const newId = Math.max(...reservations.map(r => r.id)) + 1;
+  reservations.push({ id: newId, name, phone, time, pax, type, note, status: 'confirmed' });
+
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-phone').value = '';
+  document.getElementById('f-time').value = '12:00';
+  document.getElementById('f-note').value = '';
+
+  showToast(`${name} 預約已新增`);
+
+  // Switch to reservation list tab
+  setTimeout(() => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    document.querySelector('[data-tab="reservations"]').classList.add('active');
+    document.getElementById('pane-reservations').classList.add('active');
+    renderResList();
+  }, 800);
+}
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── Init ──
+renderSummaryBar();
+renderSeatPanel();
+renderResList();
+</script>
+</body>
+</html>
